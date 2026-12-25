@@ -1,5 +1,7 @@
 # Aero Runner
 
+**[▶ Play it here: dasteve101.github.io/aero-runner](https://dasteve101.github.io/aero-runner/)**
+
 Fly a jet through fantasy worlds, dodge everything, grab coins and reach the portal.
 Made for phones, and works on computers too.
 
