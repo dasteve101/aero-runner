@@ -13,7 +13,7 @@ Status: everything below is built. Next: playtesting and fixing what is too hard
 - **Shield rune:** saves you from one crash
 - **Chaser:** nothing chases you
 - **Coins:** used to unlock new jets, which should take a long time to earn
-- **Jet prices:** wooden 500, air 1,000, water 2,500, ice 5,000, fire 10,000, lightning 20,000, dragon 50,000
+- **Jet prices:** wooden 1,000, air 2,000, water 5,000, ice 10,000, fire 20,000, lightning 40,000, dragon 100,000
 - **Controls:** one swipe moves one space; double tap does a barrel roll
 - **Jets to unlock:** wooden, fire, ice, water, lightning, air, dragon
 - **Level length:** a little longer than a minute
