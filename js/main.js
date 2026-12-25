@@ -204,9 +204,8 @@ addEventListener('pointermove', (e) => {
   const dx = e.clientX - from.x, dy = e.clientY - from.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
   act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'));
-  // Keep going without lifting your thumb to swipe again.
-  from.x = e.clientX;
-  from.y = e.clientY;
+  // One swipe is one move, however long it is. Lift your thumb to swipe again.
+  from = null;
 });
 const lift = () => { from = null; };
 addEventListener('pointerup', lift);

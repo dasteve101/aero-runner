@@ -17,6 +17,13 @@ export function speedIn(level, dist) {
   return level.speed[0] + (level.speed[1] - level.speed[0]) * t;
 }
 
+// Speeds up gently, then slows into place without overshooting. Higher GLIDE = snappier.
+const GLIDE = 16;
+function glide(pos, vel, target, dt) {
+  const off = pos - target, k = (vel + GLIDE * off) * dt, fade = Math.exp(-GLIDE * dt);
+  return [target + (off + k) * fade, (vel - GLIDE * k) * fade];
+}
+
 // ---------- obstacles ----------
 // Every piece has a model name, a position and hit boxes [x0, x1, y0, y1, z0, z1] around its gate.
 const PIECES = {
@@ -106,13 +113,8 @@ export class Sim {
     this.dist += move;
     this.score += move;
 
-    const k = 1 - Math.exp(-15 * dt);
-    const nx = this.x + (cellX(this.col) - this.x) * k;
-    const ny = this.y + (ROW_Y[this.row] - this.y) * k;
-    this.vx = (nx - this.x) / dt;
-    this.vy = (ny - this.y) / dt;
-    this.x = nx;
-    this.y = ny;
+    [this.x, this.vx] = glide(this.x, this.vx, cellX(this.col), dt);
+    [this.y, this.vy] = glide(this.y, this.vy, ROW_Y[this.row], dt);
 
     this.collide();
     if (this.state !== 'play') return;

@@ -3,7 +3,7 @@
 Fly a jet through fantasy worlds, dodge everything, grab coins and reach the portal.
 Made for phones, and works on computers too.
 
-- **Phone:** swipe left, right, up or down. You can keep swiping without lifting your thumb.
+- **Phone:** swipe left, right, up or down. One swipe moves you one space.
 - **Computer:** arrow keys or WASD. Esc pauses.
 
 Level 1, the Enchanted Forest, is ready to play. See [PLAN.md](PLAN.md) for what comes next.
