@@ -1,6 +1,6 @@
 # Aero Runner: game plan
 
-Status: approved. Level 1 is built and ready for playtesting (build step 2).
+Status: everything below is built. Next: playtesting and fixing what is too hard, too easy or boring.
 
 ## Decided
 - **Title:** Aero Runner
@@ -13,6 +13,7 @@ Status: approved. Level 1 is built and ready for playtesting (build step 2).
 - **Shield rune:** saves you from one crash
 - **Chaser:** nothing chases you
 - **Coins:** used to unlock new jets
+- **Controls:** one swipe moves one space; double tap does a barrel roll
 - **Jets to unlock:** fire, ice, water, lightning, air, dragon
 - **Level length:** a little longer than a minute
 - **Endless mode:** even harder than level 6

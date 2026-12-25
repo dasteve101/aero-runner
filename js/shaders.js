@@ -43,6 +43,21 @@ export const U = {
   uFogD: { value: 0.0112 },
   uRim: { value: new T.Vector3(0.35, 0.8, 1) },
 };
+// Colours that only the sky and the river use
+const v3 = () => ({ value: new T.Vector3() });
+const SKY = { uLow: v3(), uMid: v3(), uHigh: v3(), uCloud: v3(), uGlow: v3(), uHills: v3(), uFx: { value: new T.Vector4() } };
+const FLOOR = { uDark: v3(), uLight: v3(), uFoam: v3(), uFlow: { value: 1 }, uEdge: { value: 0 }, uFade: { value: 0 } };
+
+// Repaints everything in the colours of a world.
+export function setPalette(p) {
+  U.uSunCol.value.set(...p.sun); U.uSky.value.set(...p.sky); U.uGround.value.set(...p.ground);
+  U.uFog.value.set(...p.fog); U.uFogD.value = p.fogD; U.uRim.value.set(...p.rim);
+  SKY.uLow.value.set(...p.low); SKY.uMid.value.set(...p.mid); SKY.uHigh.value.set(...p.high);
+  SKY.uCloud.value.set(...p.cloud); SKY.uGlow.value.set(...p.glow); SKY.uHills.value.set(...p.hills); SKY.uFx.value.set(...p.fx);
+  const f = p.floor;
+  FLOOR.uDark.value.set(...f.dark); FLOOR.uLight.value.set(...f.light); FLOOR.uFoam.value.set(...f.foam);
+  FLOOR.uFlow.value = f.flow; FLOOR.uEdge.value = f.edge; FLOOR.uFade.value = f.fade ? 1 : 0;
+}
 
 const COMMON = `
 uniform float uTime, uScroll, uFogD; uniform vec2 uBend; uniform sampler2D uBrush;
@@ -95,45 +110,54 @@ export function painted({ brush = 0.5, scale = 0.22, rim = 0.5, extra = {}, fade
 
 export function water() {
   return new T.ShaderMaterial({
-    uniforms: { ...U, uJet: { value: new T.Vector3() } },
+    transparent: true, uniforms: { ...U, ...FLOOR, uJet: { value: new T.Vector3() } },
     vertexShader: `${COMMON}${BEND} varying vec3 vW; varying float vD;
       void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vec4 m = viewMatrix * w; vD = length(m.xyz); gl_Position = projectionMatrix * bend(m); }`,
-    fragmentShader: `${COMMON}${TONE} varying vec3 vW; varying float vD; uniform vec3 uJet;
+    fragmentShader: `${COMMON}${TONE} varying vec3 vW; varying float vD; uniform vec3 uJet, uDark, uLight, uFoam; uniform float uFlow, uEdge, uFade;
       void main(){
         vec2 p = vec2(vW.x, vW.z - uScroll);
-        float a = texture2D(uBrush, p * vec2(.075,.028) + vec2(0., -uTime*.05)).r;
-        float n = texture2D(uBrush, p * vec2(.05,.022) + a * .16 + vec2(.3, -uTime*.09)).r;
-        vec3 c = mix(vec3(.004,.045,.09), vec3(.012,.21,.27), n);
+        float a = texture2D(uBrush, p * vec2(.075,.028) + vec2(0., -uTime*.05*uFlow)).r;
+        float n = texture2D(uBrush, p * vec2(.05,.022) + a * .16 + vec2(.3, -uTime*.09*uFlow)).r;
+        vec3 c = mix(uDark, uLight, n);
         float s = smoothstep(.60,.68,n) * smoothstep(.84,.72,n);
-        c += vec3(.25,.62,.58) * s * .42;
-        float edge = smoothstep(3.6, 5.4, abs(vW.x) + (a-.5)*1.4); c += vec3(.25,.5,.46) * edge * .4;
+        c += uFoam * s * .42;
+        float edge = smoothstep(3.6, 5.4, abs(vW.x) + (a-.5)*1.4); c += uFoam * edge * uEdge * .8;
         vec2 q = (vW.xz - uJet.xz) / vec2(1.25, 1.7); float sh = exp(-dot(q,q) * 1.3);
         c *= 1. - .62 * sh;
-        c = mix(c, uFog, fogAt(vD)); gl_FragColor = vec4(tone(c), 1.);
+        c = mix(c, uFog, fogAt(vD)); gl_FragColor = vec4(tone(c), 1. - uFade * smoothstep(3.2, 7.4, abs(vW.x) + (a-.5)*2.));
       }`,
   });
 }
 
 export function sky() {
   return new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, uniforms: { ...U },
+    side: T.BackSide, depthWrite: false, uniforms: { ...U, ...SKY },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `${COMMON}${TONE} varying vec3 d;
+    fragmentShader: `${COMMON}${TONE} varying vec3 d; uniform vec3 uLow, uMid, uHigh, uCloud, uGlow, uHills; uniform vec4 uFx;
+      float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         vec3 n = normalize(d); float h = n.y; float a = atan(n.x, -n.z) + uBend.x * 160.;
-        vec3 c = mix(vec3(.42,.50,.30), vec3(.07,.27,.36), smoothstep(-.02,.26,h));
-        c = mix(c, vec3(.015,.06,.18), smoothstep(.2,.8,h));
+        vec3 c = mix(uLow, uMid, smoothstep(-.02,.26,h));
+        c = mix(c, uHigh, smoothstep(.2,.8,h));
+        if (uFx.x > 0.) { vec2 g = vec2(a*38., h*46.), id = floor(g); float r = h1(id); vec2 o = fract(g) - .5 - (vec2(h1(id+3.), h1(id+7.)) - .5)*.7;
+          c += vec3(.8,.88,1.) * step(.72, r) * smoothstep(.11*r, 0., length(o)) * smoothstep(.02,.3,h) * uFx.x * (.6+.4*sin(uTime*2.+r*90.)) * 1.3; }
+        if (uFx.y > 0.) { float w = texture2D(uBrush, vec2(a*.3 + uTime*.006, .4)).g; float y = h - .3 - w*.32; float band = smoothstep(0.,.03,y) * exp(-y*5.5);
+          float ray = .55 + .45*texture2D(uBrush, vec2(a*2.6 + uTime*.02, .7)).r; c += mix(vec3(.08,.95,.5), vec3(.5,.18,.95), smoothstep(0.,.35,y)) * band * ray * uFx.y * .95; }
+        if (uFx.z > 0.) { vec3 pd = normalize(vec3(.26,.40,-1.)); vec3 q = n - pd*dot(n,pd); vec2 k = vec2(q.x, q.y) / .17; float r = length(k); float up = step(0., dot(n,pd));
+          vec2 e = vec2(k.x*.94 + k.y*.34, (k.y*.94 - k.x*.34)*3.6); float er = length(e); float ring = up * smoothstep(1.35,1.42,er) * smoothstep(2.15,2.05,er) * (.55 + .45*sin(er*26.));
+          if (r < 1. && up > 0.) { float lit = clamp(dot(normalize(vec3(k, sqrt(1.-r*r))), normalize(vec3(-.6,.5,.45))), 0., 1.); float st = texture2D(uBrush, vec2(k.x*.12, k.y*.55)).r; c = mix(vec3(.75,.28,.5), vec3(1.1,.72,.55), st) * (.05 + lit) ; }
+          if (e.y < 0. || r > 1.) c = mix(c, vec3(.85,.7,1.05), ring*.75); }
         float cl = texture2D(uBrush, vec2(a*.35 + uTime*.003, h*1.1)).r;
-        c = mix(c, vec3(.85,.58,.34), smoothstep(.5,.95,cl) * smoothstep(0.,.14,h) * .7);
+        c = mix(c, uCloud, smoothstep(.5,.95,cl) * smoothstep(0.,.14,h) * .7);
         float s = max(dot(n, normalize(vec3(-.3,.3,-1.))), 0.);
-        c += vec3(1.,.7,.32) * (pow(s,12.)*.5 + pow(s,140.)*1.2);
+        c += uGlow * (pow(s,12.)*.5 + pow(s,140.)*1.2);
         for (int i = 2; i >= 0; i--) {
           float f = float(i);
           float r = texture2D(uBrush, vec2(a*(.22+f*.07) + f*.37, .13 + f*.31)).g;
           float top = -.05 + f*.055 + r*.17;
-          c = mix(c, mix(uFog*1.05, vec3(.24,.42,.36), f*.38), smoothstep(top+.004, top-.004, h));
+          c = mix(c, mix(uFog*1.05, uHills, f*.38), smoothstep(top+.004, top-.004, h) * uFx.w);
         }
-        c = mix(c, uFog, smoothstep(.02,-.1,h));
+        c = mix(c, uFog, smoothstep(.02,-.1,h) * mix(.75, 1., uFx.w));
         gl_FragColor = vec4(tone(c), 1.);
       }`,
   });
@@ -181,14 +205,14 @@ const effect = (fragment, extra = {}, bend = true) => new T.ShaderMaterial({
   vertexShader: `${COMMON}${BEND} varying vec2 vUv; varying vec3 vN, vV; varying float vD;
     void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.); vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz;
       vec4 m = viewMatrix * w; vD = length(m.xyz); gl_Position = projectionMatrix * ${bend ? 'bend(m)' : 'm'}; }`,
-  fragmentShader: `${COMMON}${TONE} varying vec2 vUv; varying vec3 vN, vV; varying float vD; ${Object.keys(extra).map((k) => `uniform float ${k};`).join('')} void main(){ ${fragment} }`,
+  fragmentShader: `${COMMON}${TONE} varying vec2 vUv; varying vec3 vN, vV; varying float vD; ${Object.keys(extra).map((k) => `uniform ${extra[k].value.isVector3 ? 'vec3' : 'float'} ${k};`).join('')} void main(){ ${fragment} }`,
 });
 
-export const flame = () => effect(`
+export const flame = (outer = [0.04, 0.32, 1], inner = [0.45, 0.95, 1]) => effect(`
   float t = 1. - vUv.y; float n = texture2D(uBrush, vec2(vUv.x*2., t*.7 - uTime*2.6)).r;
   float f = abs(dot(normalize(vN), normalize(vV)));
   float a = pow(1.-t, 1.5) * (.35 + .9*n) * smoothstep(0.,.7,f) * uPower;
-  vec3 c = mix(vec3(.04,.32,1.), vec3(.45,.95,1.), pow(1.-t,2.)); gl_FragColor = vec4(c*a + vec3(.8)*pow(1.-t,7.)*f, 1.);`, { uPower: { value: 1 } });
+  vec3 c = mix(uOuter, uInner, pow(1.-t,2.)); gl_FragColor = vec4(c*a + vec3(.8)*pow(1.-t,7.)*f, 1.);`, { uPower: { value: 1 }, uOuter: { value: new T.Vector3(...outer) }, uInner: { value: new T.Vector3(...inner) } });
 
 export const shieldBubble = () => effect(`
   float f = 1. - abs(dot(normalize(vN), normalize(vV)));

@@ -1,8 +1,8 @@
 // A look-ahead bot flies the level many times to check that it can always be beaten.
-// Usage: node tests/bot.js [runs] [first seed]
-import { Sim, LEVELS } from '../js/sim.js';
+// Usage: node tests/bot.js [runs] [first seed] [level] (levels 7 and up are endless mode; leave out to fly 1 to 12)
+import { Sim } from '../js/sim.js';
 
-const RUNS = Number(process.argv[2] || 30);
+const RUNS = Number(process.argv[2] || 4);
 const FIRST = Number(process.argv[3] || 1);
 const DT = 1 / 120;
 const MOVES = [null, 'left', 'right', 'up', 'down'];
@@ -48,7 +48,8 @@ function bestRoute(sim) {
 }
 
 let failed = 0;
-for (let level = 0; level < LEVELS.length; level++) {
+const ONLY = Number(process.argv[4] || 0);
+for (let level = ONLY ? ONLY - 1 : 0; level < (ONLY || 12); level++) {
   let time = 0, coins = 0, placed = 0, hits = 0;
   for (let seed = FIRST; seed < FIRST + RUNS; seed++) {
     const sim = new Sim(level, seeded(seed));

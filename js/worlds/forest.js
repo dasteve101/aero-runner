@@ -1,54 +1,19 @@
 // Level 1: the enchanted forest. Builds the scenery and all the obstacles.
-import * as T from '../vendor/three.min.js';
-import { Builder, V, clamp, fbm, lerp, limb, lump, mix3, noise, seeded, smooth, col } from './geo.js';
-import { SUN } from './shaders.js';
-
-export const SEG_LEN = 72;
+import * as T from '../../vendor/three.min.js';
+import { Builder, V, clamp, fbm, lerp, limb, lump, mix3, noise, seeded, smooth, col } from '../geo.js';
+import { SUN } from '../shaders.js';
+import { SEG_LEN, stone, leaf, leafBall, brick, towerWall, windowAt, stoneArch, birdBody, birdWing } from './common.js';
 
 const BARK = [col(0x4a2f1d), col(0x8a5a34)];
 const MOSS = [col(0x3d6b22), col(0x86a83a)];
 const GREENS = [[0x1f6a30, 0xa6d043], [0x1d6b4c, 0x6fcf78], [0x2f6e28, 0xd2d74a]];
 const PINK = [0x86306f, 0xffa3cb];
 const GOLD = [0xa0521a, 0xffc84f];
-const STONE = [col(0x77776f), col(0xb9b4a2)];
 
 const bark = (v, n) => {
   const k = noise(v.x * 1.3, v.y * 0.5, v.z * 1.3);
   return mix3(mix3(BARK[0], BARK[1], k), mix3(MOSS[0], MOSS[1], k), smooth(0.25, 0.8, n.y + (k - 0.5) * 0.8) * 0.85);
 };
-const stone = (v, n) => {
-  const k = noise(v.x * 1.1, v.y * 1.1, v.z * 1.1);
-  return mix3(mix3(STONE[0], STONE[1], k), mix3(MOSS[0], MOSS[1], k), smooth(0.45, 0.95, n.y + (k - 0.5) * 0.5) * 0.7);
-};
-
-// One pointed leaf. "out" is the direction the light sees, so clumps look soft and round.
-function leaf(b, p, out, size, colour, rnd) {
-  const side = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(out).normalize();
-  const up = side.clone().cross(out).multiplyScalar(rnd() < 0.5 ? 1 : -1).addScaledVector(out, 0.45 + rnd() * 0.5).normalize();
-  const base = b.p.length / 3;
-  const pts = [[0, 0], [0.42, 0.5], [0, 1.25], [-0.42, 0.5]];
-  const m = b.matrix;
-  pts.forEach(([x, y], i) => {
-    const v = p.clone().addScaledVector(side, x * size).addScaledVector(up, y * size).applyMatrix4(m);
-    b.vertex(v, out, i === 2 ? mix3(colour, [1, 1, 0.7], 0.12) : colour);
-  });
-  b.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
-}
-
-function leafBall(b, c, r, count, cols, rnd, { flat = 0.65, blockers } = {}) {
-  const [lo, hi] = [col(cols[0]), col(cols[1])];
-  b.add(new T.IcosahedronGeometry(r * 0.86, r > 2 ? 2 : 1), mix3Fn(lo, 0.6), { p: c.toArray(), s: [1, flat, 1] });
-  for (let i = 0; i < count; i++) {
-    const u = rnd() * 1.7 - 0.7, a = rnd() * 6.283, q = Math.sqrt(Math.max(0, 1 - u * u));
-    const d = V(q * Math.cos(a), u, q * Math.sin(a));
-    const k = r * (0.82 + 0.28 * noise(d.x * 3 + c.x, d.y * 3, d.z * 3 + c.z));
-    leaf(b, V(c.x + d.x * k, c.y + d.y * k * flat, c.z + d.z * k), d, (0.55 + rnd() * 0.5) * Math.min(1.5, 0.45 + r * 0.24),
-      mix3(lo, hi, clamp(u * 0.5 + 0.42 + (rnd() - 0.5) * 0.4)), rnd);
-  }
-  if (blockers) blockers.push([c.x, c.y, c.z, r * 0.95]);
-}
-const mix3Fn = (c, k) => () => [c[0] * k, c[1] * k, c[2] * k];
-
 // ---------- scenery ----------
 // The ground matches at both ends of every section, so sections join without a gap.
 function groundY(x, z, seed) {
@@ -142,30 +107,6 @@ export function makeSection(seed) {
 }
 
 // ---------- obstacles ----------
-const box = new T.BoxGeometry(1, 1, 1);
-function brick(b, rnd, x, y, z, sx, sy, sz, ry = 0, rz = 0) {
-  const t = 0.78 + rnd() * 0.34, j = () => (rnd() - 0.5) * 0.07;
-  b.add(box, (v, n) => stone(v, n).map((c) => c * t), { p: [x, y, z], r: [j(), ry + j(), rz + j()], s: [sx * 0.95, sy * 0.94, sz * 0.95] });
-}
-
-function towerWall(b, rnd, r, h, broken) {
-  const n = 11, rowH = 0.92;
-  b.add(new T.CylinderGeometry(r * 0.9, r * 1.02, h - (broken ? 0.8 : 0), 12), 0x35322c, { p: [0, h / 2 - 1, 0] });
-  for (let row = 0; row * rowH < h; row++) {
-    const y = row * rowH - 0.8, k = r * (1 + 0.22 * Math.pow(Math.max(0, 1 - y / 3), 2));
-    for (let i = 0; i < n; i++) {
-      const a = ((i + (row % 2) * 0.5) / n) * 6.283;
-      if (broken && y > h - 2.8 + Math.sin(a + 1) * 0.9) continue;
-      brick(b, rnd, Math.cos(a) * k, y, Math.sin(a) * k, 0.5, rowH, (6.283 * k) / n, -a);
-    }
-  }
-}
-function windowAt(b, a, y, r) {
-  const x = Math.cos(a) * r, z = Math.sin(a) * r, ry = Math.PI / 2 - a;
-  b.add(box, 0x5f4c38, { p: [x, y, z], r: [0, ry, 0], s: [0.72, 1.3, 0.3] });
-  b.add(box, 0xffb347, { p: [x * 1.07, y, z * 1.07], r: [0, ry, 0], s: [0.42, 0.95, 0.3], glow: 1 });
-}
-
 function tower() {
   const b = new Builder(), rnd = seeded(3), h = 11.2, r = 1.02;
   towerWall(b, rnd, r, h, false);
@@ -231,74 +172,16 @@ function rock() {
   return b.build();
 }
 
-function arch() {
-  const b = new Builder(), rnd = seeded(30);
-  for (const s of [-1, 1]) {
-    for (let y = -0.8; y < 6.6; y += 1.02) {
-      const odd = Math.round(y / 1.02) % 2;
-      for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) brick(b, rnd, s * (3.15 + (i - 0.5) * 1.2 + odd * 0.08), y, (k - 0.5) * 0.95, 1.18, 1, 0.95);
-    }
-  }
-  for (let i = 0; i <= 14; i++) {
-    const a = (i / 14) * Math.PI;
-    for (let q = 0; q < 2; q++) for (let k = 0; k < 2; k++) {
-      brick(b, rnd, Math.cos(a) * (2.6 + q * 1.15), 6.4 + Math.sin(a) * (1.4 + q * 1.35), (k - 0.5) * 0.95, 1.15, 0.95, 0.95, 0, a);
-    }
-  }
-  b.add(new T.OctahedronGeometry(0.42), 0x7ff0ff, { p: [0, 9.6, 0.4], s: [1, 1.5, 0.7], glow: 1 });
-  for (const [x, y] of [[-3.6, 8.2], [2.4, 9], [3.9, 6.8], [-1.6, 9.3]]) leafBall(b, V(x, y, 0.3), 0.75, 44, GREENS[1], rnd);
-  return b.build();
-}
-
-function ravenBody() {
-  const b = new Builder();
-  b.add(new T.SphereGeometry(0.42, 14, 10), 0x4a2d6e, { s: [0.85, 0.8, 1.7] });
-  b.add(new T.SphereGeometry(0.32, 12, 10), 0x5b3a86, { p: [0, 0.22, 0.72] });
-  b.add(new T.ConeGeometry(0.14, 0.55, 8), 0xe8a53a, { p: [0, 0.16, 1.16], r: [Math.PI / 2, 0, 0] });
-  for (const s of [-1, 1]) b.add(new T.SphereGeometry(0.1, 8, 6), 0xff5a3c, { p: [s * 0.18, 0.3, 0.95], glow: 1 });
-  for (const s of [-1, 0, 1]) b.add(new T.ConeGeometry(0.17, 0.9, 5), 0x38215a, { p: [s * 0.16, 0, -0.95], r: [-Math.PI / 2, 0, s * 0.3], s: [1, 1, 0.3] });
-  return b.build();
-}
-function ravenWing() {
-  const b = new Builder();
-  const s = new T.Shape();
-  s.moveTo(0, 0.45); s.lineTo(0.75, 0.6); s.lineTo(1.5, 0.15); s.lineTo(1.25, -0.2); s.lineTo(1.05, -0.05); s.lineTo(0.85, -0.45); s.lineTo(0.65, -0.2); s.lineTo(0.4, -0.55); s.lineTo(0, -0.4);
-  b.add(new T.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }).rotateX(-Math.PI / 2), (v) => mix3(col(0x5b3a86), col(0xb07cf0), clamp(v.x / 1.5)));
-  return b.build();
-}
-
 export const makeObstacles = () => ({
-  tower: tower(), ruin: ruin(), log: log(), vines1: vines(7), vines2: vines(4.2), rock: rock(), arch: arch(),
-  raven: ravenBody(), ravenWing: ravenWing(),
+  tower: tower(), ruin: ruin(), log: log(), vines1: vines(7), vines2: vines(4.2), rock: rock(), 
+  arch: stoneArch({ decorate: (b, rnd) => { for (const [x, y] of [[-3.6, 8.2], [2.4, 9], [3.9, 6.8], [-1.6, 9.3]]) leafBall(b, V(x, y, 0.3), 0.75, 44, GREENS[1], rnd); } }),
+  raven: birdBody(), ravenWing: birdWing(),
 });
 
-// ---------- things to collect, and the portal ----------
-export function makeCoin() {
-  const b = new Builder();
-  b.add(new T.CylinderGeometry(0.44, 0.44, 0.1, 18).rotateX(Math.PI / 2), 0xf59a0c, { glow: 0.14 });
-  b.add(new T.TorusGeometry(0.43, 0.075, 6, 20), 0xffbe38, { glow: 0.14 });
-  for (const s of [-1, 1]) b.add(new T.OctahedronGeometry(0.2), 0xffe9a0, { p: [0, 0, s * 0.05], s: [1, 1.2, 0.35], glow: 0.35 });
-  return b.build();
-}
-export function makeShieldRune() {
-  const b = new Builder();
-  b.add(new T.OctahedronGeometry(0.5), 0x46b4ff, { s: [1, 1.4, 1], glow: 0.45 });
-  b.add(new T.OctahedronGeometry(0.26), 0xe8fbff, { s: [1, 1.4, 1], glow: 0.9 });
-  for (const r of [[1.2, 0.3, 0], [1.9, -0.4, 0]]) b.add(new T.TorusGeometry(0.95, 0.05, 6, 32), 0xffd36a, { r, glow: 0.7 });
-  return b.build();
-}
-export const PORTAL_R = 6.6;
-export function makePortal() {
-  const b = new Builder(), rnd = seeded(44), R = PORTAL_R;
-  const pale = (v, n) => mix3(stone(v, n), [0.55, 0.45, 0.78], 0.45);
-  for (let i = 0; i < 34; i++) {
-    const a = (i / 34) * 6.283, t = 0.8 + rnd() * 0.3;
-    b.add(box, (v, n) => pale(v, n).map((c) => c * t), { p: [Math.cos(a) * R, Math.sin(a) * R, 0], r: [0, 0, a], s: [1.5, 1.15, 1.7] });
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 6.283 + 0.39;
-    b.add(box, pale, { p: [Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5), 0.2], r: [0, 0, a], s: [2.3, 1.6, 2.2] });
-    b.add(new T.OctahedronGeometry(0.5), 0x8ff8ff, { p: [Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5), 1.4], s: [1, 1.3, 0.7], glow: 1 });
-  }
-  return b.build();
-}
+export const palette = {
+  sun: [2.35, 1.72, 0.9], sky: [0.25, 0.42, 0.54], ground: [0.06, 0.11, 0.1], fog: [0.075, 0.25, 0.27], fogD: 0.0112, rim: [0.35, 0.8, 1],
+  low: [0.42, 0.5, 0.3], mid: [0.07, 0.27, 0.36], high: [0.015, 0.06, 0.18], cloud: [0.85, 0.58, 0.34], glow: [1, 0.7, 0.32], hills: [0.24, 0.42, 0.36],
+  fx: [0, 0, 0, 1],
+  floor: { dark: [0.004, 0.045, 0.09], light: [0.012, 0.21, 0.27], foam: [0.25, 0.62, 0.58], edge: 0.4, flow: 1, fade: false },
+  motes: { colours: [[1, 0.85, 0.4], [0.4, 1, 0.9], [1, 0.55, 0.9]], move: [0, 0, 0], size: 1, blink: 1 },
+};

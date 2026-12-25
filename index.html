@@ -14,8 +14,9 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/titan-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="vendor/three.min.js">
-<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=55e32035","./js/audio.js":"./js/audio.js?v=3b42e2dd","./js/geo.js":"./js/geo.js?v=cdc25bb2","./js/jet.js":"./js/jet.js?v=8ba14e41","./js/main.js":"./js/main.js?v=83afc25b","./js/shaders.js":"./js/shaders.js?v=62b082e1","./js/sim.js":"./js/sim.js?v=059a4235","./js/worlds/city.js":"./js/worlds/city.js?v=87a123a9","./js/worlds/common.js":"./js/worlds/common.js?v=1b15d300","./js/worlds/desert.js":"./js/worlds/desert.js?v=374b1dac","./js/worlds/forest.js":"./js/worlds/forest.js?v=e4ee3fa9","./js/worlds/ice.js":"./js/worlds/ice.js?v=0ce5dad9","./js/worlds/index.js":"./js/worlds/index.js?v=dce4f756","./js/worlds/stars.js":"./js/worlds/stars.js?v=bc569d52","./js/worlds/volcano.js":"./js/worlds/volcano.js?v=22a0b97d"}}</script>
+<link rel="modulepreload" href="vendor/three.min.js?v=55e32035">
+<link rel="stylesheet" href="css/style.css?v=064dc978">
 </head>
 <body data-mode="loading">
 <canvas id="view" aria-label="Aero Runner game"></canvas>
@@ -29,20 +30,55 @@
     <div class="track"><div class="rail"><div id="bar"></div></div><div id="marker"></div><div class="goal"></div></div>
     <button class="round" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   </div>
+  <div class="runes">
+    <div id="magnet" hidden>Magnet<i></i></div>
+    <div id="turbo" hidden>Turbo<i></i></div>
+    <div id="double" hidden>Double<i></i></div>
+  </div>
 </div>
+<div id="credit" hidden>Made by VD</div>
 <div id="say" role="status"></div>
 <div id="hint" hidden><div class="arrows"><b></b><b></b></div><span id="hintText"></span></div>
 
 <section id="menu" class="screen" hidden>
   <h1><span>Aero</span><span>Runner</span></h1>
   <div class="foot">
-    <p class="place">Level 1: Enchanted Forest</p>
+    <p class="place">Swipe to steer. Double tap for a barrel roll!</p>
     <button class="go" data-do="fly">Fly</button>
+    <div class="pair">
+      <button class="second" data-do="hangar">Hangar</button>
+      <button class="second" data-do="endless" id="endless" hidden>Endless</button>
+    </div>
     <div class="small">
       <div class="count"><i class="coin"></i><span id="menuCoins">0</span></div>
-      <button class="round" data-do="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16.5 9.5l5 5M21.500 9.500l-5 5"/></svg></button>
+      <button class="round" data-do="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
     </div>
   </div>
+</section>
+
+<section id="hangar" class="screen" hidden>
+  <div class="top">
+    <button class="round" data-do="menu" aria-label="Back to menu"><svg viewBox="0 0 24 24"><path d="M14.5 4.5L7 12l7.5 7.5 2-2L11 12l5.5-5.5z"/></svg></button>
+    <h2>Hangar</h2>
+    <div class="count"><i class="coin"></i><span id="hangarCoins">0</span></div>
+  </div>
+  <div class="turn">
+    <button class="round" data-do="prev" aria-label="Previous jet"><svg viewBox="0 0 24 24"><path d="M14.5 4.5L7 12l7.5 7.5 2-2L11 12l5.5-5.5z"/></svg></button>
+    <button class="round" data-do="next" aria-label="Next jet"><svg viewBox="0 0 24 24"><path d="M9.5 4.5L17 12l-7.5 7.5-2-2L13 12 7.5 6.5z"/></svg></button>
+  </div>
+  <div class="card">
+    <div id="dots" aria-hidden="true"></div>
+    <h2 id="jetName"></h2>
+    <p id="jetPower"></p>
+    <button class="go" id="jetGo" data-do="take"></button>
+    <p id="jetNeed" role="status"></p>
+  </div>
+</section>
+
+<section id="warp" class="screen" hidden>
+  <div class="swirl"></div>
+  <p id="warpStep"></p>
+  <h2 id="warpName"></h2>
 </section>
 
 <section id="pause" class="screen panel" hidden>
@@ -58,22 +94,23 @@
     <h2>You crashed!</h2>
     <p id="deadHow"></p>
     <dl><div><dt>Coins</dt><dd id="deadCoins"></dd></div><div><dt>Total</dt><dd id="deadTotal"></dd></div><div><dt>Best</dt><dd id="deadBest"></dd></div></dl>
-    <button class="go" data-do="fly">Fly again</button>
+    <button class="go" data-do="fly">Back to level 1</button>
+    <button class="second" data-do="endless" id="deadEndless" hidden>Endless mode</button>
     <button class="plain" data-do="menu">Menu</button>
   </div>
 </section>
 
-<section id="clear" class="screen panel" hidden>
+<section id="win" class="screen panel" hidden>
   <div class="card">
-    <h2>Level 1 complete!</h2>
-    <p>Next stop: the Ancient Ruined City. It’s still being built.</p>
-    <dl><div><dt>Coins</dt><dd id="clearCoins"></dd></div><div><dt>Total</dt><dd id="clearTotal"></dd></div><div><dt>Score</dt><dd id="clearScore"></dd></div></dl>
-    <button class="go" data-do="fly">Fly it again</button>
+    <h2>You beat all six worlds!</h2>
+    <p>Endless mode is unlocked. It’s even harder than level 6!</p>
+    <dl><div><dt>Coins</dt><dd id="winCoins"></dd></div><div><dt>Total</dt><dd id="winTotal"></dd></div><div><dt>Score</dt><dd id="winScore"></dd></div></dl>
+    <button class="go" data-do="endless">Endless mode</button>
     <button class="plain" data-do="menu">Menu</button>
   </div>
 </section>
 
 <noscript>Aero Runner needs JavaScript to run.</noscript>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=83afc25b"></script>
 </body>
 </html>

@@ -59,7 +59,7 @@ export class Builder {
     fn();
     this.stack.pop();
   }
-  // colour: a hex number, or a function (position, normal) => [r, g, b]
+  // colour: a hex number, or a function (position, normal) => [r, g, b] or [r, g, b, glow]
   add(g, colour, { p = [0, 0, 0], r = [0, 0, 0], s = 1, glow = 0 } = {}) {
     this.at({ p, r, s }, () => {
       const m = this.matrix, nm = new T.Matrix4().copy(m).invert().transpose();
@@ -69,7 +69,8 @@ export class Builder {
       for (let k = 0; k < P.count; k++) {
         v.fromBufferAttribute(P, k).applyMatrix4(m);
         n.fromBufferAttribute(N, k).transformDirection(nm);
-        this.vertex(v, n, typeof colour === 'function' ? colour(v, n) : col(colour), glow);
+        const c = typeof colour === 'function' ? colour(v, n) : col(colour);
+        this.vertex(v, n, c, c.length > 3 ? c[3] : glow);
       }
       const idx = g.index;
       const count = idx ? idx.count : P.count;

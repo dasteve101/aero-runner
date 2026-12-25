@@ -3,21 +3,23 @@
 Fly a jet through fantasy worlds, dodge everything, grab coins and reach the portal.
 Made for phones, and works on computers too.
 
-- **Phone:** swipe left, right, up or down. One swipe moves you one space.
-- **Computer:** arrow keys or WASD. Esc pauses.
+- **Phone:** swipe left, right, up or down. One swipe moves you one space. Double tap for a barrel roll.
+- **Computer:** arrow keys or WASD. Space does a barrel roll and Esc pauses.
 
-Level 1, the Enchanted Forest, is ready to play. See [PLAN.md](PLAN.md) for what comes next.
+There are six worlds, each faster than the last, and one crash sends you back to level 1.
+Beat all six to unlock endless mode. Coins unlock new jets in the hangar. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Working on it
 
 There is nothing to install or build. Run `npm start` and open http://localhost:8000.
-Run `npm test` to have a bot fly the level and check that it can always be beaten.
+Run `npm test` to have a bot fly every level and check that they can be beaten.
+Run `npm run stamp` before publishing, so phones pick up the new files.
 
 | File | What it does |
 |---|---|
 | `js/sim.js` | Game rules, levels and obstacles |
-| `js/forest.js` | Scenery and obstacle shapes for level 1 |
-| `js/jet.js` | The jet |
+| `js/worlds/` | Scenery, obstacles and colours for each world |
+| `js/jet.js` | All the jets, their prices and powers |
 | `js/shaders.js` | Painted look, water, sky and glow |
 | `js/main.js` | Controls, camera, menus and saving |
 | `js/audio.js` | Sounds and music |

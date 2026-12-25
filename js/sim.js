@@ -4,13 +4,51 @@
 export const LANE_X = 3;
 export const ROW_Y = [2.4, 5.2, 8];
 export const cellX = (c) => (c - 1) * LANE_X;
-export const VIEW = 170;
+export const VIEW = 215;
 
 const HALF = { x: 0.6, y: 0.34, z: 0.9 }; // forgiving hit box, smaller than the jet looks
 
-export const LEVELS = [
-  { name: 'Enchanted Forest', length: 2030, speed: [24, 30.5], gap: [44, 33], shieldsAt: [0.36, 0.7] },
+// flyer and rock say how those two obstacles move: straight, sway (side to side) or fall.
+export const WORLDS = [
+  { name: 'Enchanted Forest', flyer: 'straight', rock: 'straight' },
+  { name: 'Ancient Ruined City', flyer: 'sway', rock: 'straight' },
+  { name: 'Desert Canyon', flyer: 'straight', rock: 'straight' },
+  { name: 'Frozen Mountains', flyer: 'sway', rock: 'straight' },
+  { name: 'Volcano', flyer: 'straight', rock: 'fall' },
+  { name: 'Star Realm', flyer: 'sway', rock: 'sway' },
 ];
+export const LEVEL_COUNT = WORLDS.length;
+
+// speed: at the start and end of the level. pause: seconds between obstacles, start and end.
+const PACE = [
+  { speed: [24, 30.5], pause: [1.8, 1.08] },
+  { speed: [27, 33], pause: [1.55, 1.04] },
+  { speed: [30, 36], pause: [1.42, 1.0] },
+  { speed: [33, 39], pause: [1.32, 0.96] },
+  { speed: [36, 42], pause: [1.24, 0.92] },
+  { speed: [39, 45], pause: [1.16, 0.88] },
+];
+const SECONDS = 75;
+
+// Levels 0 to 5 are the six worlds. From 6 on it is endless mode: one world after another, always faster.
+export function levelFor(index, rng = Math.random) {
+  const stage = index - LEVEL_COUNT;
+  let world = index, pace = PACE[index], seconds = SECONDS;
+  if (stage >= 0) {
+    // Every world comes up once before any repeats.
+    world = (Math.floor(stage / 6) * 5 + stage * 5 + 3) % 6;
+    const v = Math.min(62, 46 + stage * 3);
+    pace = { speed: [v, v + 3], pause: [Math.max(0.84, 1 - stage * 0.03), Math.max(0.74, 0.84 - stage * 0.02)] };
+    seconds = 45;
+  }
+  const [a, b] = pace.speed;
+  return {
+    ...WORLDS[world], ...pace, index, world, endless: stage >= 0, stage,
+    length: Math.round((seconds * (b - a)) / Math.log(b / a)),
+    shieldsAt: stage >= 0 ? [0.5] : [0.36, 0.7],
+    runesAt: stage >= 0 ? [0.15, 0.75] : [0.2, 0.54, 0.86],
+  };
+}
 
 export function speedIn(level, dist) {
   const t = Math.min(1, Math.max(0, dist / level.length));
@@ -19,9 +57,9 @@ export function speedIn(level, dist) {
 
 // Speeds up gently, then slows into place without overshooting. Higher GLIDE = snappier.
 const GLIDE = 16;
-function glide(pos, vel, target, dt) {
-  const off = pos - target, k = (vel + GLIDE * off) * dt, fade = Math.exp(-GLIDE * dt);
-  return [target + (off + k) * fade, (vel - GLIDE * k) * fade];
+function glide(pos, vel, target, dt, rate = GLIDE) {
+  const off = pos - target, k = (vel + rate * off) * dt, fade = Math.exp(-rate * dt);
+  return [target + (off + k) * fade, (vel - rate * k) * fade];
 }
 
 // ---------- obstacles ----------
@@ -51,10 +89,17 @@ const blocksCell = (pieces, c, r) =>
   pieces.some((p) => p.boxes.some((b) =>
     cellX(c) + HALF.x > b[0] && cellX(c) - HALF.x < b[1] && ROW_Y[r] + HALF.y > b[2] && ROW_Y[r] - HALF.y < b[3]));
 
+export const RUNES = ['magnet', 'turbo', 'double'];
+const RUNE_TIME = { magnet: 8, turbo: 3, double: 10 };
+
 export class Sim {
-  constructor(levelIndex = 0, rng = Math.random) {
-    this.levelIndex = levelIndex;
-    this.level = LEVELS[levelIndex];
+  // perks come from the jet: glide (steering speed), coin (coins are worth more),
+  // longer (which rune lasts longer) and shield (start with one).
+  constructor(levelIndex = 0, rng = Math.random, perks = {}) {
+    this.perks = perks;
+    this.power = { magnet: 0, turbo: 0, double: 0 };
+    this.boost = 1;
+    this.level = levelFor(levelIndex);
     this.rng = rng;
     this.dist = 0;
     this.time = 0;
@@ -67,7 +112,7 @@ export class Sim {
     this.y = ROW_Y[1];
     this.vx = 0;
     this.vy = 0;
-    this.shield = false;
+    this.shield = !!perks.shield;
     this.safeT = 0; // short time after a shield breaks when nothing can hurt you
     this.gates = [];
     this.items = [];
@@ -75,13 +120,13 @@ export class Sim {
     this.nextId = 1;
     this.gateNo = 0;
     this.path = { c: 1, r: 1, d: 20 }; // the safe route the level is built around
-    this.shieldsLeft = [...this.level.shieldsAt];
+    this.runesLeft = [...this.level.shieldsAt.map((t) => [t, 'shield']), ...this.level.runesAt.map((t) => [t, this.pick(RUNES)])].sort((a, b) => a[0] - b[0]);
     this.coinsPlaced = 0;
     this.build();
   }
 
   get speed() {
-    return speedIn(this.level, this.dist);
+    return speedIn(this.level, this.dist) * this.boost;
   }
   get progress() {
     return Math.min(1, this.dist / this.level.length);
@@ -109,16 +154,20 @@ export class Sim {
     if (this.state !== 'play') return;
     this.time += dt;
     this.safeT = Math.max(0, this.safeT - dt);
+    const turbo = this.power.turbo > 0;
+    for (const k of RUNES) this.power[k] = Math.max(0, this.power[k] - dt);
+    if (turbo && !this.power.turbo) this.safeT = 1.2; // a moment to get your bearings
+    this.boost += ((this.power.turbo > 0 ? 1.6 : 1) - this.boost) * (1 - Math.exp(-5 * dt));
     const move = this.speed * dt;
     this.dist += move;
-    this.score += move;
+    this.score += move * this.worth;
 
-    [this.x, this.vx] = glide(this.x, this.vx, cellX(this.col), dt);
-    [this.y, this.vy] = glide(this.y, this.vy, ROW_Y[this.row], dt);
+    [this.x, this.vx] = glide(this.x, this.vx, cellX(this.col), dt, this.perks.glide);
+    [this.y, this.vy] = glide(this.y, this.vy, ROW_Y[this.row], dt, this.perks.glide);
 
     this.collide();
     if (this.state !== 'play') return;
-    this.collect();
+    this.collect(dt);
 
     if (this.dist >= this.level.length) {
       this.state = 'clear';
@@ -136,6 +185,15 @@ export class Sim {
     return gate.d + (p.approach ? (gate.d - this.dist) * p.approach : 0);
   }
 
+  // How far a moving obstacle is from its own cell. It is always in place by the time you get there.
+  pieceOffset(gate, p) {
+    const move = p.model === 'raven' ? this.level.flyer : p.model === 'rock' ? this.level.rock : 'straight';
+    const ahead = Math.max(0, gate.d - this.dist - 4);
+    if (move === 'sway') return [Math.sin(ahead * 0.085 + p.id) * Math.min(1, ahead / 16) * 2.4, 0];
+    if (move === 'fall') return [(p.id % 2 ? 1 : -1) * ahead * 0.12, ahead * 0.26];
+    return [0, 0];
+  }
+
   collide() {
     if (this.safeT > 0) return;
     for (const g of this.gates) {
@@ -147,6 +205,12 @@ export class Sim {
           if (z + b[4] > HALF.z || z + b[5] < -HALF.z) continue;
           if (this.x + HALF.x < b[0] || this.x - HALF.x > b[1]) continue;
           if (this.y + HALF.y < b[2] || this.y - HALF.y > b[3]) continue;
+          if (this.power.turbo > 0) {
+            // Turbo smashes straight through.
+            p.broken = true;
+            this.emit('smash', { id: p.id });
+            break;
+          }
           if (this.shield) {
             this.shield = false;
             this.safeT = 1.3;
@@ -162,20 +226,36 @@ export class Sim {
     }
   }
 
-  collect() {
+  get worth() {
+    return this.power.double > 0 ? 2 : 1;
+  }
+
+  collect(dt) {
     for (const it of this.items) {
+      if (it.kind === 'coin' && this.power.magnet > 0 && Math.abs(it.d - this.dist - 6) < 11) {
+        const k = 1 - Math.exp(-9 * dt);
+        it.x += (this.x - it.x) * k;
+        it.y += (this.y - it.y) * k;
+      }
       if (Math.abs(it.d - this.dist) > 1.3) continue;
       if (Math.abs(it.x - this.x) > 1.35 || Math.abs(it.y - this.y) > 1.25) continue;
       it.taken = true;
       if (it.kind === 'coin') {
-        this.coins++;
-        this.score += 10;
+        this.coins += this.perks.coin || 1;
+        this.score += 10 * this.worth;
         this.emit('coin', { x: it.x, y: it.y });
-      } else {
+      } else if (it.kind === 'shield') {
         this.shield = true;
         this.emit('shield');
+      } else {
+        this.power[it.kind] = this.runeTime(it.kind);
+        this.emit('rune', { kind: it.kind });
       }
     }
+  }
+
+  runeTime(kind) {
+    return RUNE_TIME[kind] * (this.perks.longer === kind ? 1.75 : 1);
   }
 
   // ---------- level building ----------
@@ -190,7 +270,8 @@ export class Sim {
     const { level } = this;
     while (!this.done && this.path.d < this.dist + VIEW) {
       const t = this.path.d / level.length;
-      const gap = this.gateNo < 4 ? 50 : level.gap[0] + (level.gap[1] - level.gap[0]) * t;
+      const lesson = level.index === 0 && this.gateNo < 4;
+      const gap = lesson ? 50 : speedIn(level, this.path.d) * (level.pause[0] + (level.pause[1] - level.pause[0]) * t);
       const d = this.path.d + gap;
       if (d > level.length - 75) {
         this.finale(this.path.d + 14);
@@ -208,16 +289,17 @@ export class Sim {
 
   nextGate(t) {
     const { c, r } = this.path;
-    // The first gates teach one move each.
-    if (this.gateNo === 0) return { safe: { c: 0, r: 1 }, pieces: [piece('tower', 1)] };
-    if (this.gateNo === 1) return { safe: { c: 0, r: 2 }, pieces: [piece('log', 1), piece('log', 0)] };
-    if (this.gateNo === 2) return { safe: { c: 0, r: 0 }, pieces: [0, 1, 2].map((q) => piece('vines2', q)) };
+    // The first gates of the game teach one move each.
+    const lesson = this.level.index === 0 ? this.gateNo : -1;
+    if (lesson === 0) return { safe: { c: 0, r: 1 }, pieces: [piece('tower', 1)] };
+    if (lesson === 1) return { safe: { c: 0, r: 2 }, pieces: [piece('log', 1), piece('log', 0)] };
+    if (lesson === 2) return { safe: { c: 0, r: 0 }, pieces: [0, 1, 2].map((q) => piece('vines2', q)) };
 
     const cells = [];
     for (let cc = 0; cc < 3; cc++) {
       for (let rr = 0; rr < 3; rr++) {
         const steps = Math.abs(cc - c) + Math.abs(rr - r);
-        if (steps >= 1 && steps <= (t < 0.3 ? 1 : 2)) cells.push({ c: cc, r: rr });
+        if (steps >= 1 && steps <= (this.level.index === 0 && t < 0.3 ? 1 : 2)) cells.push({ c: cc, r: rr });
       }
     }
     let fallback = null;
@@ -238,9 +320,9 @@ export class Sim {
     const others = [];
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) if (c !== safe.c || r !== safe.r) others.push([c, r]);
     others.sort(() => this.rng() - 0.5);
-    const hard = this.rng() < 0.25 + t * 0.6;
+    const hard = this.rng() < 0.25 + t * 0.6 + this.level.index * 0.07;
 
-    switch (this.pick(['towers', 'towers', 'logs', 'logs', 'vines', 'rocks', 'arch', 'ruins', 'mix', t > 0.25 ? 'ravens' : 'rocks'])) {
+    switch (this.pick(['towers', 'towers', 'logs', 'logs', 'vines', 'rocks', 'arch', 'ruins', 'mix', t > 0.25 || this.level.index ? 'ravens' : 'rocks', this.level.index > 1 ? 'ravens' : 'mix'])) {
       case 'towers':
         return hard ? cols.map((c) => piece('tower', c)) : [piece('tower', this.pick(cols))];
       case 'logs':
@@ -279,13 +361,12 @@ export class Sim {
       const s = k * k * (3 - 2 * k);
       return [cellX(a.c) + (cellX(b.c) - cellX(a.c)) * s, ROW_Y[a.r] + (ROW_Y[b.r] - ROW_Y[a.r]) * s];
     };
-    if (this.shieldsLeft.length && t >= this.shieldsLeft[0]) {
-      this.shieldsLeft.shift();
+    if (this.runesLeft.length && t >= this.runesLeft[0][0]) {
       const d = turn + turnLen;
-      this.addItem('shield', ...at(d), d);
+      this.addItem(this.runesLeft.shift()[1], ...at(d), d);
       return;
     }
-    if (this.gateNo > 2 && this.rng() > 0.72) return;
+    if ((this.gateNo > 2 || this.level.index) && this.rng() > 0.72) return;
     for (let d = from + 3; d < to; d += 3.4) this.addItem('coin', ...at(d), d);
   }
 
@@ -300,8 +381,9 @@ export class Sim {
   // Cheap copy of the nearby level for the test bot to look ahead with.
   clone() {
     const c = Object.assign(Object.create(Sim.prototype), this);
-    c.gates = this.gates.filter((g) => g.d < this.dist + 115).map((g) => ({ d: g.d, pieces: g.pieces.map((p) => ({ ...p })) }));
+    c.gates = this.gates.filter((g) => g.d < this.dist + 230).map((g) => ({ d: g.d, pieces: g.pieces.map((p) => ({ ...p })) }));
     c.items = [];
+    c.power = { ...this.power };
     c.events = [];
     c.done = true;
     return c;

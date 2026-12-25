@@ -84,26 +84,44 @@ export const sfx = {
     whoosh({ len: 1.4, from: 200, to: 4000, vol: 0.25 });
     [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: later(0.1 + i * 0.11), len: 0.7, vol: 0.15 }));
   },
+  rune: () => [392, 587, 880].forEach((f, i) => tone(f, { at: later(i * 0.07), len: 0.35, vol: 0.15 })),
+  smash() {
+    whoosh({ len: 0.35, from: 1400, to: 200, vol: 0.45, q: 0.6 });
+    tone(110, { len: 0.25, to: 50, vol: 0.35 });
+  },
+  roll() {
+    whoosh({ len: 0.55, from: 300, to: 2600, vol: 0.28, q: 1.4 });
+    tone(330, { len: 0.45, to: 880, vol: 0.07, type: 'sine' });
+  },
+  unlock: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, { at: later(i * 0.08), len: 0.6, vol: 0.14 })),
   click: () => tone(700, { len: 0.08, vol: 0.12 }),
 };
 
-// A small looping adventure tune.
-const CHORDS = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [53, 60, 65, 69, 72], [48, 55, 60, 64, 67]];
+// A small looping adventure tune, with different chords and speed for every world.
+const TUNES = [
+  { beat: 0.146, chords: [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [53, 60, 65, 69, 72], [48, 55, 60, 64, 67]] },
+  { beat: 0.152, chords: [[52, 59, 64, 67, 71], [48, 55, 60, 64, 67], [45, 52, 57, 60, 64], [47, 54, 59, 63, 66]] },
+  { beat: 0.138, chords: [[50, 57, 62, 66, 69], [51, 58, 63, 67, 70], [50, 57, 62, 66, 69], [48, 55, 60, 63, 67]] },
+  { beat: 0.148, chords: [[54, 61, 66, 69, 73], [50, 57, 62, 66, 69], [45, 52, 57, 61, 64], [52, 59, 64, 68, 71]] },
+  { beat: 0.126, chords: [[48, 55, 60, 63, 67], [44, 51, 56, 60, 63], [41, 48, 53, 56, 60], [43, 50, 55, 59, 62]] },
+  { beat: 0.134, chords: [[53, 60, 65, 69, 76], [55, 62, 67, 71, 74], [52, 59, 64, 67, 74], [57, 64, 69, 72, 76]] },
+];
 const ARP = [1, 2, 3, 4, 3, 2, 4, 3];
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-export function startMusic() {
+export function startMusic(world = 0, hurry = 1) {
   stopMusic();
   if (!ctx) return;
+  const { beat, chords } = TUNES[world];
   nextNote = ctx.currentTime + 0.1;
   step = 0;
   timer = setInterval(() => {
     while (nextNote < ctx.currentTime + 0.25) {
-      const chord = CHORDS[Math.floor(step / 16) % 4], i = step % 16, at = nextNote, out = music;
+      const chord = chords[Math.floor(step / 16) % 4], i = step % 16, at = nextNote, out = music;
       if (i % 4 === 0 || i === 14) tone(hz(chord[0] - 12), { at, len: 0.35, vol: 0.38, out });
       tone(hz(chord[ARP[i % 8]] + 12), { at, len: 0.24, vol: i % 4 ? 0.09 : 0.15, out });
-      if (i === 0) for (const n of chord.slice(1)) tone(hz(n), { at, len: 2.3, vol: 0.055, type: 'sawtooth', attack: 0.5, out });
+      if (i === 0) for (const n of chord.slice(1)) tone(hz(n), { at, len: beat * 15.5, vol: 0.055, type: 'sawtooth', attack: 0.5, out });
       if (i % 8 === 4) tone(180, { at, len: 0.12, to: 70, vol: 0.4, type: 'sine', out });
-      nextNote += 0.146;
+      nextNote += beat / hurry;
       step++;
     }
   }, 60);
