@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aero Runner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="description" content="Fly a jet through fantasy worlds. Dodge, grab coins and reach the portal.">
+<meta name="theme-color" content="#0d2a33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aero Runner">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/titan-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.min.js">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="loading">
+<canvas id="view" aria-label="Aero Runner game"></canvas>
+<div id="flash"></div>
+
+<div id="loading" role="status">Getting your jet ready…</div>
+
+<div id="hud" hidden>
+  <div class="row">
+    <div class="count"><i class="coin"></i><span id="coins">0</span></div>
+    <div class="track"><div class="rail"><div id="bar"></div></div><div id="marker"></div><div class="goal"></div></div>
+    <button class="round" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+  </div>
+</div>
+<div id="say" role="status"></div>
+<div id="hint" hidden><div class="arrows"><b></b><b></b></div><span id="hintText"></span></div>
+
+<section id="menu" class="screen" hidden>
+  <h1><span>Aero</span><span>Runner</span></h1>
+  <div class="foot">
+    <p class="place">Level 1: Enchanted Forest</p>
+    <button class="go" data-do="fly">Fly</button>
+    <div class="small">
+      <div class="count"><i class="coin"></i><span id="menuCoins">0</span></div>
+      <button class="round" data-do="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16.5 9.5l5 5M21.500 9.500l-5 5"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section id="pause" class="screen panel" hidden>
+  <div class="card">
+    <h2>Paused</h2>
+    <button class="go" data-do="resume">Keep flying</button>
+    <button class="plain" data-do="menu">Quit to menu</button>
+  </div>
+</section>
+
+<section id="dead" class="screen panel" hidden>
+  <div class="card">
+    <h2>You crashed!</h2>
+    <p id="deadHow"></p>
+    <dl><div><dt>Coins</dt><dd id="deadCoins"></dd></div><div><dt>Total</dt><dd id="deadTotal"></dd></div><div><dt>Best</dt><dd id="deadBest"></dd></div></dl>
+    <button class="go" data-do="fly">Fly again</button>
+    <button class="plain" data-do="menu">Menu</button>
+  </div>
+</section>
+
+<section id="clear" class="screen panel" hidden>
+  <div class="card">
+    <h2>Level 1 complete!</h2>
+    <p>Next stop: the Ancient Ruined City. It’s still being built.</p>
+    <dl><div><dt>Coins</dt><dd id="clearCoins"></dd></div><div><dt>Total</dt><dd id="clearTotal"></dd></div><div><dt>Score</dt><dd id="clearScore"></dd></div></dl>
+    <button class="go" data-do="fly">Fly it again</button>
+    <button class="plain" data-do="menu">Menu</button>
+  </div>
+</section>
+
+<noscript>Aero Runner needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

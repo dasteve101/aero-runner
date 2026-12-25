@@ -1,0 +1,1 @@
+{ "name": "Aero Runner", "short_name": "Aero Runner", "start_url": "./", "display": "standalone", "orientation": "portrait", "background_color": "#0d2a33", "theme_color": "#0d2a33", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }
