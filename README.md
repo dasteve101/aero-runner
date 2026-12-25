@@ -6,7 +6,7 @@ Made for phones, and works on computers too.
 - **Phone:** swipe left, right, up or down. One swipe moves you one space. Double tap for a barrel roll.
 - **Computer:** arrow keys or WASD. Space does a barrel roll and Esc pauses.
 
-There are six worlds, each faster than the last, and one crash sends you back to level 1.
+There are six worlds, each faster than the last. If you crash, you restart the level you are on.
 Beat all six to unlock endless mode. Coins unlock new jets in the hangar. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Working on it

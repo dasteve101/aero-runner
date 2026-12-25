@@ -7,17 +7,19 @@ import { flame, painted, shieldBubble } from './shaders.js';
 export const JETS = [
   { id: 'blackbird', name: 'Blackbird', cost: 0, power: 'Fast, dark and mysterious.', perks: {},
     skin: 0x23262f, dark: 0x101218, trim: 0xe0a02e, rune: 0x35c8ff, glass: 0x2590c8 },
-  { id: 'air', name: 'Air Jet', cost: 150, power: 'Steers faster.', perks: { glide: 22 },
+  { id: 'wood', name: 'Wooden Jet', cost: 500, power: 'Does double barrel rolls!', perks: {},
+    skin: 0x9a5f2c, dark: 0x4a2a14, trim: 0xe0a83a, rune: 0xffd27a, glass: 0x7fc8d8, fire: [[1, 0.4, 0.08], [1, 0.85, 0.5]], trail: [0.95, 0.65, 0.3], extra: 'wood' },
+  { id: 'air', name: 'Air Jet', cost: 1000, power: 'Steers faster.', perks: { glide: 22 },
     skin: 0xe4edf2, dark: 0x8fa3b0, trim: 0x9fd8ea, rune: 0xa8f4ff, glass: 0x5ab8d8, fire: [[0.35, 0.6, 0.7], [0.9, 1, 1]], trail: [0.6, 0.85, 0.9], extra: 'fins' },
-  { id: 'water', name: 'Water Jet', cost: 300, power: 'The magnet lasts longer.', perks: { longer: 'magnet' },
+  { id: 'water', name: 'Water Jet', cost: 2500, power: 'The magnet lasts longer.', perks: { longer: 'magnet' },
     skin: 0x1552a8, dark: 0x0c2c66, trim: 0x4fe0d8, rune: 0x5ff5ff, glass: 0x7fe8ff, fire: [[0.02, 0.35, 0.8], [0.3, 1, 0.95]], trail: [0.1, 0.65, 0.9], extra: 'fins' },
-  { id: 'ice', name: 'Ice Jet', cost: 500, power: 'Turbo lasts longer.', perks: { longer: 'turbo' },
+  { id: 'ice', name: 'Ice Jet', cost: 5000, power: 'Turbo lasts longer.', perks: { longer: 'turbo' },
     skin: 0x3a8fd6, dark: 0x1f5a9c, trim: 0xffffff, rune: 0xd8fbff, glass: 0x2f7fd0, fire: [[0.2, 0.5, 1], [0.85, 1, 1]], trail: [0.7, 0.9, 1], extra: 'crystals' },
-  { id: 'fire', name: 'Fire Jet', cost: 800, power: 'Double score lasts longer.', perks: { longer: 'double' },
+  { id: 'fire', name: 'Fire Jet', cost: 10000, power: 'Double score lasts longer.', perks: { longer: 'double' },
     skin: 0xb8261a, dark: 0x4a1210, trim: 0xffb02e, rune: 0xff8a2a, glass: 0xffc04a, fire: [[1, 0.2, 0.02], [1, 0.75, 0.2]], trail: [1, 0.4, 0.06], extra: 'spikes' },
-  { id: 'lightning', name: 'Lightning Jet', cost: 1200, power: 'Coins are worth double.', perks: { coin: 2 },
+  { id: 'lightning', name: 'Lightning Jet', cost: 20000, power: 'Coins are worth double.', perks: { coin: 2 },
     skin: 0x4a1f8a, dark: 0x22104a, trim: 0xffe23a, rune: 0xfff27a, glass: 0xffe85a, fire: [[0.5, 0.15, 1], [1, 0.95, 0.4]], trail: [1, 0.9, 0.3], extra: 'bolts' },
-  { id: 'dragon', name: 'Dragon Jet', cost: 2000, power: 'Starts with a shield.', perks: { shield: true },
+  { id: 'dragon', name: 'Dragon Jet', cost: 50000, power: 'Starts with a shield.', perks: { shield: true },
     skin: 0x1f6b3a, dark: 0x5a1420, trim: 0xf0c040, rune: 0xff5a2a, glass: 0xffd040, fire: [[1, 0.16, 0.02], [0.75, 1, 0.25]], trail: [1, 0.5, 0.1], extra: 'dragon' },
 ];
 
@@ -35,7 +37,13 @@ export function makeJet(look = JETS[0]) {
 
   const dragon = look.extra === 'dragon';
   // The dragon jet is covered in scales.
-  const skin = !dragon ? look.skin : (v) => {
+  // The wooden jet is made of planks, each with its own shade and grain.
+  const planks = (v) => {
+    const plank = Math.floor(v.x * 3.4 + 50), edge = Math.abs(((v.x * 3.4 + 50) % 1) - 0.5);
+    const grain = noise(v.x * 9, v.y * 6, v.z * 0.9) * 0.55 + noise(plank * 5.3, Math.floor(v.z * 0.45 + plank * 0.37), 2) * 0.45;
+    return mix3(col(0x5e3216), col(0xd0924c), Math.min(1, grain * 1.15)).map((c) => c * (edge > 0.42 ? 0.55 : 1));
+  };
+  const skin = look.extra === 'wood' ? planks : !dragon ? look.skin : (v) => {
     const row = Math.floor(v.z * 2.6), k = Math.abs(((v.x * 2.6 + (row % 2) * 0.5) % 1 + 1) % 1 - 0.5);
     return mix3(col(0x0f4a2a), col(0x5fc45a), Math.min(1, k * 1.3 + noise(v.x * 2, v.y, v.z * 2) * 0.4));
   };
@@ -135,6 +143,11 @@ function addExtras(b, look) {
       cone(0.13, 0.9, [q * 4.05, 0.06, 1.9], [-Math.PI / 2, 0, q * -0.4], 0xf4e2b0, 0.05);
       for (const [x0, z0, x1, z1] of [[1, -0.8, 3.2, 1.9], [1, -0.8, 2.6, 3], [1, -0.8, 1.2, 3.4]]) b.add(new T.TubeGeometry(new T.CatmullRomCurve3([V(q * x0, 0.13, z0), V(q * (x0 + x1) * 0.5, 0.24, (z0 + z1) * 0.5), V(q * x1, 0.1, z1)]), 8, 0.08, 6), look.dark);
     }
+  }
+  if (look.extra === 'wood') {
+    // Brass bands around the body, and rivets along the wings
+    for (const [z, r] of [[-4.2, 0.42], [-2.6, 0.55], [-0.8, 0.59], [1, 0.55]]) b.add(new T.TorusGeometry(r, 0.05, 6, 24), look.trim, { p: [0, 0.12, z], s: [1, 0.92, 1], glow: 0.1 });
+    for (const q of [-1, 1]) for (let i = 0; i < 6; i++) b.add(new T.SphereGeometry(0.075, 7, 5), look.trim, { p: [q * (1.05 + i * 0.42), 0.14, -0.2 + i * 0.5], glow: 0.15 });
   }
   if (look.extra === 'dragon') for (let i = 0; i < 7; i++) cone(0.2 - i * 0.012, 0.75 - i * 0.05, [0, 0.82 - i * 0.035, -2.2 + i * 0.85], [0.5, 0, 0], look.trim, 0.15, 4);
 }

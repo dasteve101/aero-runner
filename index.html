@@ -14,9 +14,9 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/titan-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=55e32035","./js/audio.js":"./js/audio.js?v=3b42e2dd","./js/geo.js":"./js/geo.js?v=cdc25bb2","./js/jet.js":"./js/jet.js?v=8ba14e41","./js/main.js":"./js/main.js?v=83afc25b","./js/shaders.js":"./js/shaders.js?v=62b082e1","./js/sim.js":"./js/sim.js?v=059a4235","./js/worlds/city.js":"./js/worlds/city.js?v=87a123a9","./js/worlds/common.js":"./js/worlds/common.js?v=1b15d300","./js/worlds/desert.js":"./js/worlds/desert.js?v=374b1dac","./js/worlds/forest.js":"./js/worlds/forest.js?v=e4ee3fa9","./js/worlds/ice.js":"./js/worlds/ice.js?v=0ce5dad9","./js/worlds/index.js":"./js/worlds/index.js?v=dce4f756","./js/worlds/stars.js":"./js/worlds/stars.js?v=bc569d52","./js/worlds/volcano.js":"./js/worlds/volcano.js?v=22a0b97d"}}</script>
+<script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=55e32035","./js/audio.js":"./js/audio.js?v=3b42e2dd","./js/geo.js":"./js/geo.js?v=cdc25bb2","./js/jet.js":"./js/jet.js?v=9805eecd","./js/main.js":"./js/main.js?v=d2ce8f3f","./js/shaders.js":"./js/shaders.js?v=62b082e1","./js/sim.js":"./js/sim.js?v=059a4235","./js/worlds/city.js":"./js/worlds/city.js?v=87a123a9","./js/worlds/common.js":"./js/worlds/common.js?v=1b15d300","./js/worlds/desert.js":"./js/worlds/desert.js?v=374b1dac","./js/worlds/forest.js":"./js/worlds/forest.js?v=e4ee3fa9","./js/worlds/ice.js":"./js/worlds/ice.js?v=0ce5dad9","./js/worlds/index.js":"./js/worlds/index.js?v=dce4f756","./js/worlds/stars.js":"./js/worlds/stars.js?v=bc569d52","./js/worlds/volcano.js":"./js/worlds/volcano.js?v=22a0b97d"}}</script>
 <link rel="modulepreload" href="vendor/three.min.js?v=55e32035">
-<link rel="stylesheet" href="css/style.css?v=064dc978">
+<link rel="stylesheet" href="css/style.css?v=93f11071">
 </head>
 <body data-mode="loading">
 <canvas id="view" aria-label="Aero Runner game"></canvas>
@@ -44,11 +44,12 @@
   <h1><span>Aero</span><span>Runner</span></h1>
   <div class="foot">
     <p class="place">Swipe to steer. Double tap for a barrel roll!</p>
-    <button class="go" data-do="fly">Fly</button>
+    <button class="go" data-do="fly" id="fly">Fly</button>
     <div class="pair">
       <button class="second" data-do="hangar">Hangar</button>
       <button class="second" data-do="endless" id="endless" hidden>Endless</button>
     </div>
+    <button class="plain" data-do="first" id="first" hidden>Start from level 1</button>
     <div class="small">
       <div class="count"><i class="coin"></i><span id="menuCoins">0</span></div>
       <button class="round" data-do="mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
@@ -94,7 +95,7 @@
     <h2>You crashed!</h2>
     <p id="deadHow"></p>
     <dl><div><dt>Coins</dt><dd id="deadCoins"></dd></div><div><dt>Total</dt><dd id="deadTotal"></dd></div><div><dt>Best</dt><dd id="deadBest"></dd></div></dl>
-    <button class="go" data-do="fly">Back to level 1</button>
+    <button class="go" data-do="retry" id="deadGo">Retry</button>
     <button class="second" data-do="endless" id="deadEndless" hidden>Endless mode</button>
     <button class="plain" data-do="menu">Menu</button>
   </div>
@@ -111,6 +112,6 @@
 </section>
 
 <noscript>Aero Runner needs JavaScript to run.</noscript>
-<script type="module" src="js/main.js?v=83afc25b"></script>
+<script type="module" src="js/main.js?v=d2ce8f3f"></script>
 </body>
 </html>

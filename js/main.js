@@ -12,7 +12,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved on this phone ----------
-const save = { coins: 0, best: 0, far: 0, endless: 0, runs: 0, muted: false, cleared: 0, jet: 'blackbird', owned: ['blackbird'] };
+const save = { coins: 0, best: 0, far: 0, endless: 0, runs: 0, muted: false, cleared: 0, level: 0, jet: 'blackbird', owned: ['blackbird'] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('aero-runner') || '{}')); } catch { /* start fresh */ }
 if (!save.far) save.far = save.best / 100; // from the first version, which only had level 1
 const store = () => { try { localStorage.setItem('aero-runner', JSON.stringify(save)); } catch { /* private mode */ } };
@@ -129,6 +129,7 @@ function lumpGeometry() {
 let mode = 'loading'; // loading | menu | hangar | play | warp | dead | win | pause
 let sim = new Sim(0);
 const run = { coins: 0, score: 0, metres: 0 }; // everything collected in the levels before this one
+let checkpoint = { score: 0, metres: 0 }; // what you had when this level began
 let rollT = 0; // barrel roll
 let scroll = 0; // how far the scenery has moved in total
 let camMix = 0; // 0 = menu camera, 1 = flying camera
@@ -173,12 +174,19 @@ function startRun(level = 0) {
   startLevel(level, perks().shield);
 }
 
+// After a crash: back to the start of the same level.
+function retry() {
+  audio.unlock();
+  Object.assign(run, checkpoint, { coins: 0 });
+  startLevel(sim.level.index, perks().shield, true);
+}
+
 // Flies through the portal: shows where you are going while the next world gets ready.
-async function startLevel(level, shield) {
+async function startLevel(level, shield, again = false) {
   audio.stopMusic();
   clearLevel();
   const next = new Sim(level, Math.random, { ...perks(), shield });
-  if (level || !built.has(next.level.world)) {
+  if ((level && !again) || !built.has(next.level.world)) {
     $('warpStep').textContent = next.level.endless ? `Endless mode, world ${next.level.stage + 1}` : `Level ${level + 1}`;
     $('warpName').textContent = next.level.name;
     show('warp');
@@ -190,6 +198,9 @@ async function startLevel(level, shield) {
     flash = 0.8;
   } else await enterWorld(next.level.world);
   sim = next;
+  checkpoint = { score: run.score, metres: run.metres };
+  if (level < LEVEL_COUNT) save.level = level;
+  store();
   endT = 0;
   slow = 1;
   rollT = 0;
@@ -210,10 +221,11 @@ function show(next) {
   $('hint').hidden = true;
   hintNow = -1;
   if (next === 'menu') {
-    $('menuCoins').textContent = save.coins;
+    $('menuCoins').textContent = save.coins.toLocaleString('en');
     $('endless').hidden = save.cleared < LEVEL_COUNT;
+    $('fly').textContent = save.level ? `Fly level ${save.level + 1}` : 'Fly';
+    $('first').hidden = !save.level;
   }
-  $('deadEndless').hidden = save.cleared < LEVEL_COUNT;
   const button = $(next) && $(next).querySelector('.go');
   if (button && !touch && next !== 'menu') button.focus({ preventScroll: true });
 }
@@ -248,6 +260,8 @@ function crashed() {
   store();
   $('deadCoins').textContent = `+${run.coins}`;
   $('deadTotal').textContent = save.coins;
+  $('deadGo').textContent = level.endless ? 'Try again' : `Retry level ${level.index + 1}`;
+  $('deadEndless').hidden = level.endless || save.cleared < LEVEL_COUNT;
   show('dead');
 }
 
@@ -260,6 +274,8 @@ function levelDone() {
   }
   store();
   if (level.index === LEVEL_COUNT - 1) {
+    save.level = 0;
+    store();
     $('winCoins').textContent = `+${run.coins}`;
     $('winTotal').textContent = save.coins;
     $('winScore').textContent = run.score;
@@ -286,13 +302,13 @@ function openHangar() {
 function showJet() {
   const j = JETS[shown], owned = save.owned.includes(j.id), short = j.cost - save.coins;
   chooseJet(j.id);
-  $('hangarCoins').textContent = save.coins;
+  $('hangarCoins').textContent = save.coins.toLocaleString('en');
   $('jetName').textContent = j.name;
   $('jetPower').textContent = j.power;
   const b = $('jetGo');
   b.disabled = !owned && short > 0;
-  b.textContent = owned ? (save.jet === j.id ? 'Flying this one' : 'Use this jet') : `Unlock for ${j.cost}`;
-  $('jetNeed').textContent = !owned && short > 0 ? `You need ${short} more coins.` : '';
+  b.textContent = owned ? (save.jet === j.id ? 'Flying this one' : 'Use this jet') : `Unlock for ${j.cost.toLocaleString('en')}`;
+  $('jetNeed').textContent = !owned && short > 0 ? `You need ${short.toLocaleString('en')} more coins.` : '';
   $('dots').replaceChildren(...JETS.map((q, i) => {
     const d = document.createElement('i');
     d.className = `${i === shown ? 'on' : ''} ${save.owned.includes(q.id) ? 'own' : ''}`;
@@ -322,10 +338,11 @@ function takeJet() {
 
 function barrelRoll() {
   if (rollT > 0 || (mode === 'play' && sim.state !== 'play')) return;
-  rollT = ROLL_TIME;
+  rollT = ROLL_TIME * spins();
   audio.sfx.roll();
 }
 const ROLL_TIME = 0.6;
+const spins = () => (world.look.id === 'wood' ? 2 : 1);
 
 function pause() {
   if (mode !== 'play' || sim.state !== 'play') return;
@@ -389,7 +406,9 @@ for (const b of document.querySelectorAll('[data-do]')) {
     audio.unlock();
     audio.sfx.click();
     const what = b.dataset.do;
-    if (what === 'fly') startRun();
+    if (what === 'fly') startRun(save.level);
+    if (what === 'first') startRun(0);
+    if (what === 'retry') retry();
     if (what === 'endless') startRun(LEVEL_COUNT);
     if (what === 'hangar') openHangar();
     if (what === 'prev') turnPage(-1);
@@ -593,8 +612,8 @@ function update(dt) {
   bank += ((menu ? Math.sin(time * 0.7) * 0.28 : -sim.vx * 0.045) - bank) * ease;
   pitch += ((menu ? 0.05 : sim.vy * 0.028) - pitch) * ease;
   rollT = Math.max(0, rollT - dt);
-  const done = 1 - rollT / ROLL_TIME;
-  const twist = rollT > 0 ? done * done * (3 - 2 * done) * Math.PI * 2 * (sim.vx > 0 ? -1 : 1) : 0;
+  const done = 1 - rollT / (ROLL_TIME * spins());
+  const twist = rollT > 0 ? done * done * (3 - 2 * done) * Math.PI * 2 * spins() * (sim.vx > 0 ? -1 : 1) : 0;
   j.group.rotation.set(pitch + 0.04, -(menu ? 0 : sim.vx) * 0.008, Math.max(-0.95, Math.min(0.95, bank)) + twist);
   if (show3d) j.group.rotation.set(0.42, time * 0.7, 0);
   j.fire.uniforms.uPower.value = (0.85 + Math.sin(time * 31) * 0.08) * (sim.boost > 1.05 && !menu ? 1.7 : 1);

@@ -9,12 +9,13 @@ Status: everything below is built. Next: playtesting and fixing what is too hard
 - **Player:** a modern black jet in the style of the SR-71 Blackbird
 - **Look:** fantasy, in the style of Dota, with all our own original art (see concept-art/). No mushrooms.
 - **Levels:** every time you finish a level, you go to a different place
-- **Crashing:** you go back to level 1 and restart
+- **Crashing:** you go back to the start of the level you are on, and the game remembers your level
 - **Shield rune:** saves you from one crash
 - **Chaser:** nothing chases you
-- **Coins:** used to unlock new jets
+- **Coins:** used to unlock new jets, which should take a long time to earn
+- **Jet prices:** wooden 500, air 1,000, water 2,500, ice 5,000, fire 10,000, lightning 20,000, dragon 50,000
 - **Controls:** one swipe moves one space; double tap does a barrel roll
-- **Jets to unlock:** fire, ice, water, lightning, air, dragon
+- **Jets to unlock:** wooden, fire, ice, water, lightning, air, dragon
 - **Level length:** a little longer than a minute
 - **Endless mode:** even harder than level 6
 - **Credit:** "Made by VD" at the bottom of the screen in endless mode
@@ -41,6 +42,7 @@ Status: everything below is built. Next: playtesting and fixing what is too hard
 | Jet | Look | Power |
 |---|---|---|
 | Blackbird | black and gold, blue engines | none, the starting jet |
+| Wooden | planks and brass bands | does double barrel rolls |
 | Air | white and silver, swirling wind trails | changes lanes faster |
 | Water | deep blue, splashing trails | magnet rune lasts longer |
 | Ice | frosty crystal wings, snow trail | turbo rune lasts longer |
